@@ -18,7 +18,7 @@ export class Assignment extends BaseEntity<Uuid> {
   @PrimaryColumn('uuid', {
     transformer: {
       to: (id: Uuid) => id.toString(),
-      from: (id: string) => Uuid.create(id),
+      from: (id: string | null) => (id === null ? null : Uuid.create(id)),
     },
   })
   public override readonly id: Uuid;
@@ -27,7 +27,7 @@ export class Assignment extends BaseEntity<Uuid> {
     unique: true,
     transformer: {
       to: (id: Uuid) => id.toString(),
-      from: (id: string) => Uuid.create(id),
+      from: (id: string | null) => (id === null ? null : Uuid.create(id)),
     },
   })
   public readonly orderId: Uuid;
@@ -42,7 +42,8 @@ export class Assignment extends BaseEntity<Uuid> {
     type: 'integer',
     transformer: {
       to: (volume: Volume) => volume.value,
-      from: (value: number) => Volume.create(value),
+      from: (value: number | null) =>
+        value === null ? null : Volume.create(value),
     },
   })
   public readonly volume: Volume;
@@ -53,7 +54,7 @@ export class Assignment extends BaseEntity<Uuid> {
     name: 'courier_id',
     transformer: {
       to: (id: Uuid) => id.toString(),
-      from: (id: string) => Uuid.create(id),
+      from: (id: string | null) => (id === null ? null : Uuid.create(id)),
     },
   })
   private readonly _courierId?: Uuid;
