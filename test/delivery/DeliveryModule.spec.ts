@@ -4,6 +4,13 @@ import { Order } from '../../src/delivery/core/domain/model/order/Order';
 import { Courier } from '../../src/delivery/core/domain/model/courier/Courier';
 import { DeliveryModule } from '../../src/delivery/delivery.module';
 import { OrderDistributionService } from '../../src/delivery/core/domain/services/OrderDistributionService';
+import { GetAllCouriersHandler } from '../../src/delivery/core/application/queries/get-all-couriers/GetAllCouriersHandler';
+import { GetNotCompletedOrdersHandler } from '../../src/delivery/core/application/queries/get-not-completed-orders/GetNotCompletedOrdersHandler';
+import { CreateOrderHandler } from '../../src/delivery/core/application/commands/create-order/CreateOrderHandler';
+import { CreateCourierHandler } from '../../src/delivery/core/application/commands/create-courier/CreateCourierHandler';
+import { MoveCourierHandler } from '../../src/delivery/core/application/commands/move-courier/MoveCourierHandler';
+import { AssignOrderHandler } from '../../src/delivery/core/application/commands/assign-order/AssignOrderHandler';
+import { CompleteOrderHandler } from '../../src/delivery/core/application/commands/complete-order/CompleteOrderHandler';
 
 describe('DeliveryModule', () => {
   it('provides OrderDistributionService through Nest dependency injection', async () => {
@@ -20,6 +27,27 @@ describe('DeliveryModule', () => {
 
     expect(moduleRef.get(OrderDistributionService)).toBeInstanceOf(
       OrderDistributionService,
+    );
+    expect(moduleRef.get(GetAllCouriersHandler)).toBeInstanceOf(
+      GetAllCouriersHandler,
+    );
+    expect(moduleRef.get(GetNotCompletedOrdersHandler)).toBeInstanceOf(
+      GetNotCompletedOrdersHandler,
+    );
+    expect(moduleRef.get(CreateOrderHandler)).toBeInstanceOf(
+      CreateOrderHandler,
+    );
+    expect(moduleRef.get(CreateCourierHandler)).toBeInstanceOf(
+      CreateCourierHandler,
+    );
+    expect(moduleRef.get(MoveCourierHandler)).toBeInstanceOf(
+      MoveCourierHandler,
+    );
+    expect(moduleRef.get(AssignOrderHandler)).toBeInstanceOf(
+      AssignOrderHandler,
+    );
+    expect(moduleRef.get(CompleteOrderHandler)).toBeInstanceOf(
+      CompleteOrderHandler,
     );
     await moduleRef.close();
   });

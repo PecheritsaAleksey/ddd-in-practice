@@ -6,6 +6,10 @@ import { Location } from '../../../../../src/delivery/core/domain/model/Location
 import { Volume } from '../../../../../src/delivery/core/domain/model/Volume';
 import { Order } from '../../../../../src/delivery/core/domain/model/order/Order';
 import { OrderStatus } from '../../../../../src/delivery/core/domain/model/order/OrderStatus';
+import { CreateOrderCommand } from '../../../../../src/delivery/core/application/commands/create-order/CreateOrderCommand';
+import { CreateOrderHandler } from '../../../../../src/delivery/core/application/commands/create-order/CreateOrderHandler';
+import { GetNotCompletedOrdersHandler } from '../../../../../src/delivery/core/application/queries/get-not-completed-orders/GetNotCompletedOrdersHandler';
+import { GetNotCompletedOrdersQuery } from '../../../../../src/delivery/core/application/queries/get-not-completed-orders/GetNotCompletedOrdersQuery';
 
 describe('Order restoration with PostgreSQL', () => {
   let dataSource: DataSource;
@@ -31,6 +35,71 @@ describe('Order restoration with PostgreSQL', () => {
     if (runner?.isTransactionActive) await runner.rollbackTransaction();
     if (runner && !runner.isReleased) await runner.release();
     if (dataSource?.isInitialized) await dataSource.destroy();
+  });
+
+  it('creates and persists an order through the command handler', async () => {
+    const id = Uuid.generate();
+    const handler = new CreateOrderHandler(repository);
+    await handler.execute(
+      new CreateOrderCommand(
+        id.toString(),
+        'Russia',
+        'Moscow',
+        'Street',
+        '1',
+        '2',
+        5,
+      ),
+    );
+
+    const saved = await repository.findById(id);
+    expect(saved?.id.equals(id)).toBe(true);
+    expect(saved?.status).toBe(OrderStatus.Created);
+    expect(saved?.volume.value).toBe(5);
+    expect(saved?.location.xCoordinate).toBeGreaterThanOrEqual(1);
+    expect(saved?.location.xCoordinate).toBeLessThanOrEqual(10);
+    expect(saved?.location.yCoordinate).toBeGreaterThanOrEqual(1);
+    expect(saved?.location.yCoordinate).toBeLessThanOrEqual(10);
+  });
+
+  it('returns created and assigned orders but excludes completed orders', async () => {
+    const created = new Order(
+      Uuid.generate(),
+      Location.create(1, 2),
+      Volume.create(1),
+    );
+    const assigned = new Order(
+      Uuid.generate(),
+      Location.create(3, 4),
+      Volume.create(2),
+    );
+    const completed = new Order(
+      Uuid.generate(),
+      Location.create(5, 6),
+      Volume.create(3),
+    );
+    assigned.setStatus(OrderStatus.Assigned);
+    completed.setStatus(OrderStatus.Assigned);
+    completed.setStatus(OrderStatus.Completed);
+    await repository.add(created);
+    await repository.add(assigned);
+    await repository.add(completed);
+
+    const handler = new GetNotCompletedOrdersHandler({
+      query: (sql: string, parameters: unknown[]) =>
+        runner.query(sql, parameters),
+    } as unknown as DataSource);
+    const result = await handler.execute(new GetNotCompletedOrdersQuery());
+
+    expect(result).toEqual(
+      expect.arrayContaining([
+        { id: created.id.toString(), location: { x: 1, y: 2 } },
+        { id: assigned.id.toString(), location: { x: 3, y: 4 } },
+      ]),
+    );
+    expect(result.some((item) => item.id === completed.id.toString())).toBe(
+      false,
+    );
   });
 
   it.each([OrderStatus.Created, OrderStatus.Assigned, OrderStatus.Completed])(

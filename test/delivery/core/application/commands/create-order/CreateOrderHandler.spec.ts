@@ -1,0 +1,57 @@
+import { CreateOrderCommand } from '../../../../../../src/delivery/core/application/commands/create-order/CreateOrderCommand';
+import { CreateOrderHandler } from '../../../../../../src/delivery/core/application/commands/create-order/CreateOrderHandler';
+import { Location } from '../../../../../../src/delivery/core/domain/model/Location';
+import { Order } from '../../../../../../src/delivery/core/domain/model/order/Order';
+import { OrderStatus } from '../../../../../../src/delivery/core/domain/model/order/OrderStatus';
+import { OrderRepository } from '../../../../../../src/delivery/core/ports/OrderRepository';
+
+describe('CreateOrderHandler', () => {
+  const orderId = '550e8400-e29b-41d4-a716-446655440000';
+  const command = (id = orderId, volume = 5) =>
+    new CreateOrderCommand(id, 'Russia', 'Moscow', 'Street', '1', '2', volume);
+  let add: jest.Mock;
+  let handler: CreateOrderHandler;
+
+  beforeEach(() => {
+    add = jest.fn().mockResolvedValue(undefined);
+    handler = new CreateOrderHandler({ add } as unknown as OrderRepository);
+  });
+
+  it('creates and saves an order with the supplied id and volume', async () => {
+    await handler.execute(command());
+
+    expect(add).toHaveBeenCalledTimes(1);
+    const order = add.mock.calls[0][0] as Order;
+    expect(order).toBeInstanceOf(Order);
+    expect(order.id.toString()).toBe(orderId);
+    expect(order.volume.value).toBe(5);
+    expect(order.status).toBe(OrderStatus.Created);
+    expect(order.location.xCoordinate).toBeGreaterThanOrEqual(
+      Location.MIN_COORDINATE,
+    );
+    expect(order.location.xCoordinate).toBeLessThanOrEqual(
+      Location.MAX_COORDINATE,
+    );
+    expect(order.location.yCoordinate).toBeGreaterThanOrEqual(
+      Location.MIN_COORDINATE,
+    );
+    expect(order.location.yCoordinate).toBeLessThanOrEqual(
+      Location.MAX_COORDINATE,
+    );
+  });
+
+  it.each([
+    ['invalid-id', 5],
+    [orderId, -1],
+    [orderId, 21],
+  ])('does not save an order with invalid id or volume', async (id, volume) => {
+    await expect(handler.execute(command(id, volume))).rejects.toThrow();
+    expect(add).not.toHaveBeenCalled();
+  });
+
+  it('propagates errors when saving the order fails', async () => {
+    const error = new Error('database unavailable');
+    add.mockRejectedValue(error);
+    await expect(handler.execute(command())).rejects.toBe(error);
+  });
+});

@@ -10,6 +10,13 @@ import { UNIT_OF_WORK } from './core/ports/UnitOfWork';
 import { TypeOrmOrderRepository } from './adapters/out/postgres/TypeOrmOrderRepository';
 import { ORDER_REPOSITORY } from './core/ports/OrderRepository';
 import { OrderDistributionService } from './core/domain/services/OrderDistributionService';
+import { GetAllCouriersHandler } from './core/application/queries/get-all-couriers/GetAllCouriersHandler';
+import { GetNotCompletedOrdersHandler } from './core/application/queries/get-not-completed-orders/GetNotCompletedOrdersHandler';
+import { CreateOrderHandler } from './core/application/commands/create-order/CreateOrderHandler';
+import { CreateCourierHandler } from './core/application/commands/create-courier/CreateCourierHandler';
+import { MoveCourierHandler } from './core/application/commands/move-courier/MoveCourierHandler';
+import { AssignOrderHandler } from './core/application/commands/assign-order/AssignOrderHandler';
+import { CompleteOrderHandler } from './core/application/commands/complete-order/CompleteOrderHandler';
 
 @Module({
   imports: [
@@ -18,6 +25,13 @@ import { OrderDistributionService } from './core/domain/services/OrderDistributi
   ],
   providers: [
     OrderDistributionService,
+    GetAllCouriersHandler,
+    GetNotCompletedOrdersHandler,
+    CreateOrderHandler,
+    CreateCourierHandler,
+    MoveCourierHandler,
+    AssignOrderHandler,
+    CompleteOrderHandler,
     { provide: ORDER_REPOSITORY, useClass: TypeOrmOrderRepository },
     { provide: COURIER_REPOSITORY, useClass: TypeOrmCourierRepository },
     { provide: UNIT_OF_WORK, useClass: TypeOrmUnitOfWork },

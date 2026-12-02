@@ -1,0 +1,28 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { OrderDistributionService } from '../../../domain/services/OrderDistributionService';
+import { UNIT_OF_WORK, UnitOfWork } from '../../../ports/UnitOfWork';
+import { NoCreatedOrderError } from '../../errors/NoCreatedOrderError';
+import { AssignOrderCommand } from './AssignOrderCommand';
+
+@Injectable()
+export class AssignOrderHandler {
+  constructor(
+    @Inject(UNIT_OF_WORK) private readonly unitOfWork: UnitOfWork,
+    private readonly distribution: OrderDistributionService,
+  ) {}
+
+  async execute(_command: AssignOrderCommand): Promise<void> {
+    await this.unitOfWork.transaction(async ({ orders, couriers }) => {
+      const order = await orders.findOneCreated();
+      if (!order) throw new NoCreatedOrderError();
+
+      const availableCouriers = await couriers.findAll();
+      const courier = this.distribution.distributeOrder(
+        order,
+        availableCouriers,
+      );
+      await orders.update(order);
+      await couriers.update(courier);
+    });
+  }
+}
