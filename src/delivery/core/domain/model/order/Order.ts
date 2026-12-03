@@ -4,6 +4,7 @@ import { Location } from '../Location';
 import { Volume } from '../Volume';
 import { OrderStatus } from './OrderStatus';
 import { AfterLoad, Column, Entity, PrimaryColumn } from 'typeorm';
+import { OrderCompletionError } from '../../errors/OrderCompletionError';
 
 @Entity({ name: 'orders' })
 export class Order extends Aggregate<Uuid> {
@@ -79,7 +80,9 @@ export class Order extends Aggregate<Uuid> {
   public complete(): void {
     if (this._status === OrderStatus.Completed) return;
     if (this._status !== OrderStatus.Assigned) {
-      throw new Error('Cannot change status from Created to Completed');
+      throw new OrderCompletionError(
+        'Cannot change status from Created to Completed',
+      );
     }
     this._status = OrderStatus.Completed;
   }

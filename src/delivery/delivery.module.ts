@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { ScheduleModule } from '@nestjs/schedule';
 import { postgresOptions } from './adapters/out/postgres/postgres.config';
 import { Order } from './core/domain/model/order/Order';
 import { Courier } from './core/domain/model/courier/Courier';
@@ -17,9 +18,14 @@ import { CreateCourierHandler } from './core/application/commands/create-courier
 import { MoveCourierHandler } from './core/application/commands/move-courier/MoveCourierHandler';
 import { AssignOrderHandler } from './core/application/commands/assign-order/AssignOrderHandler';
 import { CompleteOrderHandler } from './core/application/commands/complete-order/CompleteOrderHandler';
+import { OrdersController } from './adapters/in/http/OrdersController';
+import { CouriersController } from './adapters/in/http/CouriersController';
+import { AssignOrderJob } from './adapters/in/jobs/AssignOrderJob';
 
 @Module({
+  controllers: [OrdersController, CouriersController],
   imports: [
+    ScheduleModule.forRoot(),
     TypeOrmModule.forRoot(postgresOptions),
     TypeOrmModule.forFeature([Order, Courier]),
   ],
@@ -31,6 +37,7 @@ import { CompleteOrderHandler } from './core/application/commands/complete-order
     CreateCourierHandler,
     MoveCourierHandler,
     AssignOrderHandler,
+    AssignOrderJob,
     CompleteOrderHandler,
     { provide: ORDER_REPOSITORY, useClass: TypeOrmOrderRepository },
     { provide: COURIER_REPOSITORY, useClass: TypeOrmCourierRepository },

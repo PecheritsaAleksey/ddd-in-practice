@@ -143,7 +143,12 @@ describe('Courier persistence with PostgreSQL', () => {
   it('moves and persists a courier through the command handler', async () => {
     const courier = new Courier(Location.create(2, 2), 'Moving courier');
     await repository.add(courier);
-    const handler = new MoveCourierHandler(repository);
+    const testSource = {
+      transaction: (
+        work: (manager: typeof runner.manager) => Promise<unknown>,
+      ) => runner.manager.transaction(work),
+    } as unknown as DataSource;
+    const handler = new MoveCourierHandler(new TypeOrmUnitOfWork(testSource));
 
     await handler.execute(
       new MoveCourierCommand(courier.id.toString(), Location.create(2, 3)),
