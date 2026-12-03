@@ -14,11 +14,7 @@ describe('Courier', () => {
     y: number,
     volume: number,
   ): Order =>
-    new Order(
-      Uuid.create(id),
-      Location.create(x, y),
-      Volume.create(volume),
-    );
+    new Order(Uuid.create(id), Location.create(x, y), Volume.create(volume));
 
   it('uses the fixed courier max volume and exposes immutable assignment snapshots', () => {
     const courier = createCourier();
@@ -27,12 +23,7 @@ describe('Courier', () => {
       courier.maxVolume.equals(Volume.create(Volume.DEFAULT_MAX_VOLUME)),
     ).toBe(true);
 
-    const order = createOrder(
-      '550e8400-e29b-41d4-a716-446655440002',
-      1,
-      1,
-      2,
-    );
+    const order = createOrder('550e8400-e29b-41d4-a716-446655440002', 1, 1, 2);
 
     expect(courier.canTakeOrder(order)).toBe(true);
 
@@ -73,12 +64,7 @@ describe('Courier', () => {
 
   it('rejects assigning the same order twice', () => {
     const courier = createCourier();
-    const order = createOrder(
-      '550e8400-e29b-41d4-a716-446655440005',
-      1,
-      1,
-      2,
-    );
+    const order = createOrder('550e8400-e29b-41d4-a716-446655440005', 1, 1, 2);
 
     courier.addAssignment(order);
 
@@ -90,12 +76,7 @@ describe('Courier', () => {
 
   it('completes an assignment when the courier is near the order', () => {
     const courier = createCourier();
-    const order = createOrder(
-      '550e8400-e29b-41d4-a716-446655440006',
-      3,
-      2,
-      2,
-    );
+    const order = createOrder('550e8400-e29b-41d4-a716-446655440006', 3, 2, 2);
 
     courier.addAssignment(order);
 
@@ -105,12 +86,7 @@ describe('Courier', () => {
 
   it('rejects completing an assignment when the courier is too far from the order', () => {
     const courier = createCourier();
-    const order = createOrder(
-      '550e8400-e29b-41d4-a716-446655440007',
-      5,
-      2,
-      2,
-    );
+    const order = createOrder('550e8400-e29b-41d4-a716-446655440007', 5, 2, 2);
 
     courier.addAssignment(order);
 
@@ -119,16 +95,25 @@ describe('Courier', () => {
     );
   });
 
-  it('allows moving within one distance and rejects farther moves', () => {
+  it.each([
+    [5, 5, 3, 2],
+    [1, 5, 1, 2],
+    [2, 5, 2, 3],
+    [2, 1, 2, 1],
+    [2, 2, 2, 2],
+  ])('moves one step towards (%i, %i)', (x, y, expectedX, expectedY) => {
     const courier = createCourier();
-
-    const validMove = Location.create(2, 3);
-    expect(() => courier.updateLocation(validMove)).not.toThrow();
-    expect(courier.location.equals(validMove)).toBe(true);
-
-    const invalidMove = Location.create(5, 5);
-    expect(() => courier.updateLocation(invalidMove)).toThrow(
-      'Courier is too far away',
+    courier.moveTowards(Location.create(x, y));
+    expect(courier.location.equals(Location.create(expectedX, expectedY))).toBe(
+      true,
     );
+  });
+
+  it('rejects an invalid destination', () => {
+    const courier = createCourier();
+    expect(() => courier.moveTowards(null as unknown as Location)).toThrow(
+      'new location is required',
+    );
+    expect(courier.location.equals(Location.create(2, 2))).toBe(true);
   });
 });

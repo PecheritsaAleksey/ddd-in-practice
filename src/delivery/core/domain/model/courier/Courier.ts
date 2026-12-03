@@ -172,7 +172,7 @@ export class Courier extends Aggregate<Uuid> {
     assignment.complete(this.location);
   }
 
-  public updateLocation(newLocation: Location): void {
+  public moveTowards(newLocation: Location): void {
     if (
       newLocation === null ||
       newLocation === undefined ||
@@ -181,12 +181,11 @@ export class Courier extends Aggregate<Uuid> {
       throw new Error('new location is required');
     }
 
-    if (newLocation.distanceTo(this.location) > 1) {
-      throw new Error('Courier is too far away');
+    if (this._x !== newLocation.xCoordinate) {
+      this._x += Math.sign(newLocation.xCoordinate - this._x);
+    } else {
+      this._y += Math.sign(newLocation.yCoordinate - this._y);
     }
-
-    this._x = newLocation.xCoordinate;
-    this._y = newLocation.yCoordinate;
   }
 
   public validateLoadedState(): void {

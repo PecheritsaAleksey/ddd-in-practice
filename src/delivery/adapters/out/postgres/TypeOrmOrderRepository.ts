@@ -34,6 +34,8 @@ export class TypeOrmOrderRepository implements OrderRepository {
     return this.records
       .createQueryBuilder('orders')
       .where('orders.status = :status', { status: OrderStatus.Created })
+      .orderBy('orders.created_at', 'ASC')
+      .addOrderBy('orders.id', 'ASC')
       .getOne();
   }
 

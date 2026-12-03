@@ -7,5 +7,6 @@ export interface CourierRepository {
   add(courier: Courier): Promise<void>;
   update(courier: Courier): Promise<void>;
   findById(id: Uuid): Promise<Courier | null>;
+  findByIdForUpdate(id: Uuid): Promise<Courier | null>;
   findAll(): Promise<Courier[]>;
 }

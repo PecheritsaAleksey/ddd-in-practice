@@ -52,14 +52,12 @@ describe('MoveCourierHandler', () => {
     expect(update).not.toHaveBeenCalled();
   });
 
-  it('does not save when the destination is too far away', async () => {
-    await expect(
-      handler.execute(
-        new MoveCourierCommand(courier.id.toString(), Location.create(3, 3)),
-      ),
-    ).rejects.toThrow('Courier is too far away');
-    expect(courier.location.equals(Location.create(2, 2))).toBe(true);
-    expect(update).not.toHaveBeenCalled();
+  it('saves an intermediate step towards a distant destination', async () => {
+    await handler.execute(
+      new MoveCourierCommand(courier.id.toString(), Location.create(3, 3)),
+    );
+    expect(courier.location.equals(Location.create(3, 2))).toBe(true);
+    expect(update).toHaveBeenCalledWith(courier);
   });
 
   it('propagates a repository failure', async () => {

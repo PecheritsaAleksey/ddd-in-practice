@@ -49,6 +49,35 @@ describe('CreateOrderHandler', () => {
     expect(add).not.toHaveBeenCalled();
   });
 
+  it.each(['country', 'city', 'street', 'house', 'apartment'] as const)(
+    'rejects a missing or blank %s before saving',
+    (field) => {
+      for (const invalid of ['', '   ', null, undefined, 123]) {
+        const address = {
+          country: 'Russia',
+          city: 'Moscow',
+          street: 'Street',
+          house: '1',
+          apartment: '2',
+          [field]: invalid,
+        };
+        expect(() => {
+          const invalidCommand = new CreateOrderCommand(
+            orderId,
+            address.country as string,
+            address.city as string,
+            address.street as string,
+            address.house as string,
+            address.apartment as string,
+            5,
+          );
+          void handler.execute(invalidCommand);
+        }).toThrow(`${field} is required`);
+        expect(add).not.toHaveBeenCalled();
+      }
+    },
+  );
+
   it('propagates errors when saving the order fails', async () => {
     const error = new Error('database unavailable');
     add.mockRejectedValue(error);
