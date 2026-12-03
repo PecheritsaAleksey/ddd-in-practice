@@ -40,7 +40,7 @@ export class OrderDistributionService {
 
     closestCourier.addAssignment(order);
 
-    order.setStatus(OrderStatus.Assigned);
+    order.assign();
 
     return closestCourier;
   }

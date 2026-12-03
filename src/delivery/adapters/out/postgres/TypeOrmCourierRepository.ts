@@ -35,6 +35,21 @@ export class TypeOrmCourierRepository implements CourierRepository {
     return courier;
   }
 
+  async findByIdForUpdate(id: Uuid): Promise<Courier | null> {
+    if (!this.records.manager.queryRunner?.isTransactionActive) {
+      throw new Error('Courier lock requires an active transaction');
+    }
+
+    const locked = await this.records
+      .createQueryBuilder('courier')
+      .select('courier.id')
+      .where('courier.id = :id', { id: id.toString() })
+      .setLock('pessimistic_write')
+      .getRawOne();
+
+    return locked ? this.findById(id) : null;
+  }
+
   async findAll(): Promise<Courier[]> {
     const couriers = await this.records.find();
     couriers.forEach((courier) => courier.validateLoadedState());

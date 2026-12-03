@@ -35,7 +35,7 @@ describe('Courier persistence with PostgreSQL', () => {
     await runner.connect();
     await runner.startTransaction();
     await runner.query(
-      'CREATE TEMP TABLE orders (id uuid PRIMARY KEY, x integer NOT NULL, y integer NOT NULL, volume integer NOT NULL, status varchar(20) NOT NULL) ON COMMIT DROP',
+      'CREATE TEMP TABLE orders (id uuid PRIMARY KEY, x integer NOT NULL, y integer NOT NULL, volume integer NOT NULL, status varchar(20) NOT NULL, created_at timestamptz NOT NULL DEFAULT statement_timestamp()) ON COMMIT DROP',
     );
     await runner.query(
       'CREATE TEMP TABLE couriers (id uuid PRIMARY KEY, x integer NOT NULL, y integer NOT NULL, name varchar NOT NULL, max_volume integer NOT NULL) ON COMMIT DROP',
@@ -62,7 +62,7 @@ describe('Courier persistence with PostgreSQL', () => {
       Volume.create(3),
     );
     courier.addAssignment(order);
-    order.setStatus(OrderStatus.Assigned);
+    order.assign();
     await repository.add(courier);
     const orderRepository = new TypeOrmOrderRepository(
       runner.manager.getRepository(Order),
@@ -95,7 +95,7 @@ describe('Courier persistence with PostgreSQL', () => {
       Volume.create(3),
     );
     courier.addAssignment(order);
-    order.setStatus(OrderStatus.Assigned);
+    order.assign();
     await repository.add(courier);
     const orderRepository = new TypeOrmOrderRepository(
       runner.manager.getRepository(Order),
@@ -150,14 +150,12 @@ describe('Courier persistence with PostgreSQL', () => {
     );
     const saved = await repository.findById(courier.id);
     expect(saved?.location.equals(Location.create(2, 3))).toBe(true);
-    await expect(
-      handler.execute(
-        new MoveCourierCommand(courier.id.toString(), Location.create(4, 3)),
-      ),
-    ).rejects.toThrow();
+    await handler.execute(
+      new MoveCourierCommand(courier.id.toString(), Location.create(4, 3)),
+    );
     expect(
       (await repository.findById(courier.id))?.location.equals(
-        Location.create(2, 3),
+        Location.create(3, 3),
       ),
     ).toBe(true);
   });
@@ -264,7 +262,7 @@ describe('Courier persistence with PostgreSQL', () => {
         await orders.add(order);
         await couriers.add(courier);
         courier.addAssignment(order);
-        order.setStatus(OrderStatus.Assigned);
+        order.assign();
         await orders.update(order);
         await couriers.update(courier);
         throw new Error('rollback');

@@ -17,20 +17,20 @@ describe('CompleteOrderHandler', () => {
   let order: Order;
   let courier: Courier;
   let orders: { findById: jest.Mock; update: jest.Mock };
-  let couriers: { findById: jest.Mock; update: jest.Mock };
+  let couriers: { findByIdForUpdate: jest.Mock; update: jest.Mock };
   let handler: CompleteOrderHandler;
 
   beforeEach(() => {
     order = new Order(Uuid.generate(), Location.create(2, 3), Volume.create(5));
     courier = new Courier(Location.create(2, 2), 'Anna');
     courier.addAssignment(order);
-    order.setStatus(OrderStatus.Assigned);
+    order.assign();
     orders = {
       findById: jest.fn().mockResolvedValue(order),
       update: jest.fn().mockResolvedValue(undefined),
     };
     couriers = {
-      findById: jest.fn().mockResolvedValue(courier),
+      findByIdForUpdate: jest.fn().mockResolvedValue(courier),
       update: jest.fn().mockResolvedValue(undefined),
     };
     const unitOfWork: UnitOfWork = {
@@ -55,7 +55,7 @@ describe('CompleteOrderHandler', () => {
   });
 
   it('reports a missing courier without saving', async () => {
-    couriers.findById.mockResolvedValue(null);
+    couriers.findByIdForUpdate.mockResolvedValue(null);
     await expect(handler.execute(command())).rejects.toThrow(
       CourierNotFoundError,
     );
@@ -75,7 +75,7 @@ describe('CompleteOrderHandler', () => {
   });
 
   it('rejects a distant courier without saving', async () => {
-    courier.updateLocation(Location.create(1, 2));
+    courier.moveTowards(Location.create(1, 2));
     await expect(handler.execute(command())).rejects.toThrow(
       'Courier is too far away',
     );
@@ -85,7 +85,7 @@ describe('CompleteOrderHandler', () => {
   });
 
   it('rejects an order not assigned to this courier', async () => {
-    couriers.findById.mockResolvedValue(
+    couriers.findByIdForUpdate.mockResolvedValue(
       new Courier(Location.create(2, 2), 'Other'),
     );
     await expect(handler.execute(command())).rejects.toThrow(
@@ -115,7 +115,7 @@ describe('CompleteOrderHandler', () => {
         new CompleteOrderCommand(courier.id.toString(), 'invalid'),
       ),
     ).rejects.toThrow();
-    expect(couriers.findById).not.toHaveBeenCalled();
+    expect(couriers.findByIdForUpdate).not.toHaveBeenCalled();
     expect(orders.findById).not.toHaveBeenCalled();
   });
 

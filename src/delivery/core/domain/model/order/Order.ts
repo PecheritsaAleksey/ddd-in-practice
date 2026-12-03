@@ -68,35 +68,20 @@ export class Order extends Aggregate<Uuid> {
     }
   }
 
-  public setStatus(status: OrderStatus): void {
-    if (status === null || status === undefined) {
-      throw new Error('status is required');
+  public assign(): void {
+    if (this._status === OrderStatus.Assigned) return;
+    if (this._status !== OrderStatus.Created) {
+      throw new Error('Cannot assign an order that is not Created');
     }
+    this._status = OrderStatus.Assigned;
+  }
 
-    if (!Object.values(OrderStatus).includes(status)) {
-      throw new Error('Invalid status');
-    }
-
-    if (status === OrderStatus.Created) {
-      throw new Error('Cannot change status back to Created');
-    }
-
-    if (this._status === status) {
-      return; // No change needed
-    }
-
-    if (this._status === OrderStatus.Completed) {
-      throw new Error('Cannot change status of a completed order');
-    }
-
-    if (
-      this._status === OrderStatus.Created &&
-      status === OrderStatus.Completed
-    ) {
+  public complete(): void {
+    if (this._status === OrderStatus.Completed) return;
+    if (this._status !== OrderStatus.Assigned) {
       throw new Error('Cannot change status from Created to Completed');
     }
-
-    this._status = status;
+    this._status = OrderStatus.Completed;
   }
 
   public get status(): OrderStatus {

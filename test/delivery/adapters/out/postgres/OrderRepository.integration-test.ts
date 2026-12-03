@@ -24,11 +24,36 @@ describe('Order restoration with PostgreSQL', () => {
     await runner.startTransaction();
     await runner.query(`CREATE TEMP TABLE orders (
       id uuid PRIMARY KEY, x integer NOT NULL, y integer NOT NULL,
-      volume integer NOT NULL, status varchar(20) NOT NULL
+      volume integer NOT NULL, status varchar(20) NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT statement_timestamp()
     ) ON COMMIT DROP`);
     repository = new TypeOrmOrderRepository(
       runner.manager.getRepository(Order),
     );
+  });
+
+  it('selects the earliest created order and breaks timestamp ties by id', async () => {
+    const first = '00000000-0000-4000-8000-000000000001';
+    const tied = '00000000-0000-4000-8000-000000000002';
+    const later = '00000000-0000-4000-8000-000000000003';
+    const assigned = '00000000-0000-4000-8000-000000000004';
+    await runner.query(
+      `INSERT INTO orders (id, x, y, volume, status, created_at) VALUES
+        ($1, 1, 1, 1, 'Created', '2000-01-01T00:00:00Z'),
+        ($2, 1, 1, 1, 'Created', '2000-01-01T00:00:00Z'),
+        ($3, 1, 1, 1, 'Created', '2000-01-02T00:00:00Z'),
+        ($4, 1, 1, 1, 'Assigned', '1999-01-01T00:00:00Z')`,
+      [tied, first, later, assigned],
+    );
+
+    expect((await repository.findOneCreated())?.id.toString()).toBe(first);
+    await runner.query('DELETE FROM orders WHERE id = $1', [first]);
+    expect((await repository.findOneCreated())?.id.toString()).toBe(tied);
+    await runner.query('DELETE FROM orders WHERE id = $1', [tied]);
+    expect((await repository.findOneCreated())?.id.toString()).toBe(later);
+    await runner.query('DELETE FROM orders WHERE id = ANY($1::uuid[])', [
+      [later, assigned],
+    ]);
   });
 
   afterAll(async () => {
@@ -78,9 +103,9 @@ describe('Order restoration with PostgreSQL', () => {
       Location.create(5, 6),
       Volume.create(3),
     );
-    assigned.setStatus(OrderStatus.Assigned);
-    completed.setStatus(OrderStatus.Assigned);
-    completed.setStatus(OrderStatus.Completed);
+    assigned.assign();
+    completed.assign();
+    completed.complete();
     await repository.add(created);
     await repository.add(assigned);
     await repository.add(completed);
@@ -107,9 +132,9 @@ describe('Order restoration with PostgreSQL', () => {
     async (status) => {
       const id = Uuid.generate();
       const order = new Order(id, Location.create(2, 3), Volume.create(5));
-      if (status !== OrderStatus.Created) order.setStatus(OrderStatus.Assigned);
+      if (status !== OrderStatus.Created) order.assign();
       if (status === OrderStatus.Completed)
-        order.setStatus(OrderStatus.Completed);
+        order.complete();
 
       await repository.add(order);
       const restored = await repository.findById(id);
@@ -121,7 +146,7 @@ describe('Order restoration with PostgreSQL', () => {
       expect(restored?.volume.equals(Volume.create(5))).toBe(true);
       expect(restored?.status).toBe(status);
       if (status === OrderStatus.Completed) {
-        expect(() => restored?.setStatus(OrderStatus.Assigned)).toThrow();
+        expect(() => restored?.assign()).toThrow();
       }
     },
   );

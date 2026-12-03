@@ -81,8 +81,8 @@ describe('OrderDistributionService', () => {
     (status) => {
       const order = createOrder(orderId, 5, 5, 1);
       const courier = new Courier(Location.create(5, 5), 'Courier');
-      order.setStatus(OrderStatus.Assigned);
-      if (status === OrderStatus.Completed) order.setStatus(status);
+      order.assign();
+      if (status === OrderStatus.Completed) order.complete();
 
       expect(() => service.distributeOrder(order, [courier])).toThrow(
         OrderNotCreatedError,

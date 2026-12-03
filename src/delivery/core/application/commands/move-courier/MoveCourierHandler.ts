@@ -18,7 +18,7 @@ export class MoveCourierHandler {
     const courier = await this.couriers.findById(id);
     if (!courier) throw new CourierNotFoundError(id.toString());
 
-    courier.updateLocation(command.location);
+    courier.moveTowards(command.location);
     await this.couriers.update(courier);
   }
 }

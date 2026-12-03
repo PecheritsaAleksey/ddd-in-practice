@@ -36,46 +36,42 @@ describe('Order', () => {
   it('allows Created to Assigned to Completed', () => {
     const order = new Order(id, location, volume);
 
-    order.setStatus(OrderStatus.Assigned);
+    order.assign();
     expect(order.status).toBe(OrderStatus.Assigned);
-    order.setStatus(OrderStatus.Completed);
+    order.complete();
     expect(order.status).toBe(OrderStatus.Completed);
   });
 
   it('rejects completion before assignment without changing status', () => {
     const order = new Order(id, location, volume);
 
-    expect(() => order.setStatus(OrderStatus.Completed)).toThrow();
+    expect(() => order.complete()).toThrow();
     expect(order.status).toBe(OrderStatus.Created);
   });
 
-  it('rejects a return from Assigned to Created without changing status', () => {
+  it('allows repeating assignment without changing status', () => {
     const order = new Order(id, location, volume);
-    order.setStatus(OrderStatus.Assigned);
+    order.assign();
 
-    expect(() => order.setStatus(OrderStatus.Created)).toThrow();
+    expect(() => order.assign()).not.toThrow();
     expect(order.status).toBe(OrderStatus.Assigned);
   });
 
-  it.each([OrderStatus.Created, OrderStatus.Assigned])(
-    'rejects a return from Completed to %s',
-    (status) => {
-      const order = new Order(id, location, volume);
-      order.setStatus(OrderStatus.Assigned);
-      order.setStatus(OrderStatus.Completed);
+  it('rejects assigning a completed order', () => {
+    const order = new Order(id, location, volume);
+    order.assign();
+    order.complete();
 
-      expect(() => order.setStatus(status)).toThrow();
-      expect(order.status).toBe(OrderStatus.Completed);
-    },
-  );
+    expect(() => order.assign()).toThrow();
+    expect(order.status).toBe(OrderStatus.Completed);
+  });
 
-  it.each([null, undefined, 'Unknown', 'toString'])(
-    'rejects an invalid status: %p',
-    (status) => {
-      const order = new Order(id, location, volume);
+  it('allows repeating completion without changing status', () => {
+    const order = new Order(id, location, volume);
+    order.assign();
+    order.complete();
 
-      expect(() => order.setStatus(status as OrderStatus)).toThrow();
-      expect(order.status).toBe(OrderStatus.Created);
-    },
-  );
+    expect(() => order.complete()).not.toThrow();
+    expect(order.status).toBe(OrderStatus.Completed);
+  });
 });
