@@ -9,4 +9,5 @@ export interface CourierRepository {
   findById(id: Uuid): Promise<Courier | null>;
   findByIdForUpdate(id: Uuid): Promise<Courier | null>;
   findAll(): Promise<Courier[]>;
+  findAllForUpdate(): Promise<Courier[]>;
 }

@@ -8,5 +8,6 @@ export interface OrderRepository {
   update(order: Order): Promise<void>;
   findById(id: Uuid): Promise<Order | null>;
   findOneCreated(): Promise<Order | null>;
+  findOneCreatedForUpdate(): Promise<Order | null>;
   findAllAssigned(): Promise<Order[]>;
 }

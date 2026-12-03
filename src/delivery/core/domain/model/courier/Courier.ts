@@ -8,6 +8,7 @@ import { OrderStatus } from '../order/OrderStatus';
 import { Volume } from '../Volume';
 import { AssignmentSnapshot } from './AssignmentSnapshot';
 import { Column, Entity, OneToMany, PrimaryColumn } from 'typeorm';
+import { OrderCompletionError } from '../../errors/OrderCompletionError';
 
 @Entity({ name: 'couriers' })
 export class Courier extends Aggregate<Uuid> {
@@ -166,7 +167,9 @@ export class Courier extends Aggregate<Uuid> {
 
     const assignment = this._assignments.find((a) => a.orderId.equals(orderId));
     if (!assignment) {
-      throw new Error('Assignment not found for the given order id');
+      throw new OrderCompletionError(
+        'Assignment not found for the given order id',
+      );
     }
 
     assignment.complete(this.location);

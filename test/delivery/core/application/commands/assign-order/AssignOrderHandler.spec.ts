@@ -16,17 +16,17 @@ import { UnitOfWork } from '../../../../../../src/delivery/core/ports/UnitOfWork
 describe('AssignOrderHandler', () => {
   const order = () =>
     new Order(Uuid.generate(), Location.create(5, 5), Volume.create(3));
-  let orders: { findOneCreated: jest.Mock; update: jest.Mock };
-  let couriers: { findAll: jest.Mock; update: jest.Mock };
+  let orders: { findOneCreatedForUpdate: jest.Mock; update: jest.Mock };
+  let couriers: { findAllForUpdate: jest.Mock; update: jest.Mock };
   let handler: AssignOrderHandler;
 
   beforeEach(() => {
     orders = {
-      findOneCreated: jest.fn(),
+      findOneCreatedForUpdate: jest.fn(),
       update: jest.fn().mockResolvedValue(undefined),
     };
     couriers = {
-      findAll: jest.fn(),
+      findAllForUpdate: jest.fn(),
       update: jest.fn().mockResolvedValue(undefined),
     };
     const unitOfWork: UnitOfWork = {
@@ -46,8 +46,8 @@ describe('AssignOrderHandler', () => {
     const pending = order();
     const nearest = new Courier(Location.create(5, 4), 'Nearest');
     const other = new Courier(Location.create(1, 1), 'Other');
-    orders.findOneCreated.mockResolvedValue(pending);
-    couriers.findAll.mockResolvedValue([other, nearest]);
+    orders.findOneCreatedForUpdate.mockResolvedValue(pending);
+    couriers.findAllForUpdate.mockResolvedValue([other, nearest]);
 
     await handler.execute(new AssignOrderCommand());
 
@@ -59,19 +59,19 @@ describe('AssignOrderHandler', () => {
   });
 
   it('reports when no created order exists without changing anything', async () => {
-    orders.findOneCreated.mockResolvedValue(null);
+    orders.findOneCreatedForUpdate.mockResolvedValue(null);
     await expect(handler.execute(new AssignOrderCommand())).rejects.toThrow(
       NoCreatedOrderError,
     );
-    expect(couriers.findAll).not.toHaveBeenCalled();
+    expect(couriers.findAllForUpdate).toHaveBeenCalledTimes(1);
     expect(orders.update).not.toHaveBeenCalled();
     expect(couriers.update).not.toHaveBeenCalled();
   });
 
   it('does not save when no courier is available', async () => {
     const pending = order();
-    orders.findOneCreated.mockResolvedValue(pending);
-    couriers.findAll.mockResolvedValue([]);
+    orders.findOneCreatedForUpdate.mockResolvedValue(pending);
+    couriers.findAllForUpdate.mockResolvedValue([]);
     await expect(handler.execute(new AssignOrderCommand())).rejects.toThrow(
       NoAvailableCourierError,
     );
@@ -81,8 +81,8 @@ describe('AssignOrderHandler', () => {
   });
 
   it('propagates a save failure through the unit of work', async () => {
-    orders.findOneCreated.mockResolvedValue(order());
-    couriers.findAll.mockResolvedValue([
+    orders.findOneCreatedForUpdate.mockResolvedValue(order());
+    couriers.findAllForUpdate.mockResolvedValue([
       new Courier(Location.create(5, 5), 'Courier'),
     ]);
     const failure = new Error('database failure');

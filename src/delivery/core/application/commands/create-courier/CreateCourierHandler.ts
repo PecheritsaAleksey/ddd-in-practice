@@ -13,8 +13,9 @@ export class CreateCourierHandler {
     @Inject(COURIER_REPOSITORY) private readonly couriers: CourierRepository,
   ) {}
 
-  async execute(command: CreateCourierCommand): Promise<void> {
+  async execute(command: CreateCourierCommand): Promise<string> {
     const courier = new Courier(Location.create(1, 1), command.name);
     await this.couriers.add(courier);
+    return courier.id.toString();
   }
 }

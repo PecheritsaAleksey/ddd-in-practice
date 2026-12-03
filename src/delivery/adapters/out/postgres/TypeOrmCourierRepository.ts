@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { Uuid } from '../../../../common/Uuid';
 import { Courier } from '../../../core/domain/model/courier/Courier';
 import { CourierRepository } from '../../../core/ports/CourierRepository';
@@ -52,6 +52,24 @@ export class TypeOrmCourierRepository implements CourierRepository {
 
   async findAll(): Promise<Courier[]> {
     const couriers = await this.records.find();
+    couriers.forEach((courier) => courier.validateLoadedState());
+    return couriers;
+  }
+
+  async findAllForUpdate(): Promise<Courier[]> {
+    if (!this.records.manager.queryRunner?.isTransactionActive) {
+      throw new Error('Courier lock requires an active transaction');
+    }
+    const rows: { id: string }[] = await this.records
+      .createQueryBuilder('courier')
+      .select('courier.id', 'id')
+      .orderBy('courier.id', 'ASC')
+      .setLock('pessimistic_write')
+      .getRawMany();
+    if (rows.length === 0) return [];
+    const couriers = await this.records.findBy({
+      id: In(rows.map((row) => Uuid.create(row.id))),
+    });
     couriers.forEach((courier) => courier.validateLoadedState());
     return couriers;
   }

@@ -39,6 +39,19 @@ export class TypeOrmOrderRepository implements OrderRepository {
       .getOne();
   }
 
+  async findOneCreatedForUpdate(): Promise<Order | null> {
+    if (!this.records.manager.queryRunner?.isTransactionActive) {
+      throw new Error('Order lock requires an active transaction');
+    }
+    return this.records
+      .createQueryBuilder('orders')
+      .where('orders.status = :status', { status: OrderStatus.Created })
+      .orderBy('orders.created_at', 'ASC')
+      .addOrderBy('orders.id', 'ASC')
+      .setLock('pessimistic_write')
+      .getOne();
+  }
+
   async findAllAssigned(): Promise<Order[]> {
     return this.records
       .createQueryBuilder('orders')
