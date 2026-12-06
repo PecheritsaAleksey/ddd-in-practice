@@ -1,7 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request = require('supertest');
-import { QueryFailedError } from 'typeorm';
+import { OrderAlreadyExistsError } from '../../../../../src/delivery/core/application/errors/OrderAlreadyExistsError';
 import { OrdersController } from '../../../../../src/delivery/adapters/in/http/OrdersController';
 import { CreateOrderCommand } from '../../../../../src/delivery/core/application/commands/create-order/CreateOrderCommand';
 import { CreateOrderHandler } from '../../../../../src/delivery/core/application/commands/create-order/CreateOrderHandler';
@@ -100,13 +100,7 @@ describe('POST /api/v1/orders', () => {
   });
 
   it('returns 409 when the order already exists', async () => {
-    execute.mockRejectedValue(
-      new QueryFailedError(
-        'INSERT',
-        [],
-        Object.assign(new Error('duplicate'), { code: '23505' }),
-      ),
-    );
+    execute.mockRejectedValue(new OrderAlreadyExistsError());
     await request(app.getHttpServer())
       .post('/api/v1/orders')
       .send(body)

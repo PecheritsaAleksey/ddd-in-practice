@@ -9,7 +9,7 @@ import {
   Param,
   Post,
 } from '@nestjs/common';
-import { QueryFailedError } from 'typeorm';
+import { CourierAlreadyExistsError } from '../../../core/application/errors/CourierAlreadyExistsError';
 import { Uuid } from '../../../../common/Uuid';
 import { CreateCourierCommand } from '../../../core/application/commands/create-courier/CreateCourierCommand';
 import { CreateCourierHandler } from '../../../core/application/commands/create-courier/CreateCourierHandler';
@@ -23,25 +23,27 @@ import { OrderCompletionError } from '../../../core/domain/errors/OrderCompletio
 import { GetAllCouriersHandler } from '../../../core/application/queries/get-all-couriers/GetAllCouriersHandler';
 import { GetAllCouriersQuery } from '../../../core/application/queries/get-all-couriers/GetAllCouriersQuery';
 import { Location } from '../../../core/domain/model/Location';
-import type { components } from './generated/openapi';
-
-type NewCourier = components['schemas']['NewCourier'];
-type CreateCourierResponse = components['schemas']['CreateCourierResponse'];
-type CourierResponse = components['schemas']['Courier'];
+import type {
+  NewCourier,
+  CreateCourierResponse,
+  Courier as CourierResponse,
+  Location as LocationDto,
+} from './generated/server/models';
+import type { CouriersApi } from './CouriersApi';
 
 @Controller('api/v1/couriers')
-export class CouriersController {
+export class CouriersController implements CouriersApi {
   private readonly logger = new Logger(CouriersController.name);
 
   constructor(
-    private readonly createCourier: CreateCourierHandler,
-    private readonly moveCourier: MoveCourierHandler,
-    private readonly completeOrder: CompleteOrderHandler,
+    private readonly createCourierHandler: CreateCourierHandler,
+    private readonly moveCourierHandler: MoveCourierHandler,
+    private readonly completeOrderHandler: CompleteOrderHandler,
     private readonly getAllCouriers: GetAllCouriersHandler,
   ) {}
 
   @Get()
-  async getAll(): Promise<CourierResponse[]> {
+  async getCouriers(): Promise<CourierResponse[]> {
     try {
       return await this.getAllCouriers.execute(new GetAllCouriersQuery());
     } catch (error) {
@@ -57,7 +59,7 @@ export class CouriersController {
   }
 
   @Post()
-  async create(@Body() body: unknown): Promise<CreateCourierResponse> {
+  async createCourier(@Body() body: unknown): Promise<CreateCourierResponse> {
     if (!body || typeof body !== 'object' || Array.isArray(body)) {
       throw new HttpException(
         { code: 400, message: 'Courier body is required' },
@@ -73,15 +75,12 @@ export class CouriersController {
     }
 
     try {
-      const courierId = await this.createCourier.execute(
+      const courierId = await this.createCourierHandler.execute(
         new CreateCourierCommand(name),
       );
       return { courierId };
     } catch (error) {
-      if (
-        error instanceof QueryFailedError &&
-        (error.driverError as { code?: string }).code === '23505'
-      ) {
+      if (error instanceof CourierAlreadyExistsError) {
         throw new HttpException(
           { code: 409, message: 'Courier already exists' },
           HttpStatus.CONFLICT,
@@ -100,7 +99,7 @@ export class CouriersController {
 
   @Post(':courierId/move')
   @HttpCode(HttpStatus.OK)
-  async move(
+  async moveCourier(
     @Param('courierId') courierId: string,
     @Body() body: unknown,
   ): Promise<void> {
@@ -110,7 +109,7 @@ export class CouriersController {
       if (!body || typeof body !== 'object' || Array.isArray(body)) {
         throw new Error('Location body is required');
       }
-      const location = body as Partial<components['schemas']['Location']>;
+      const location = body as Partial<LocationDto>;
       command = new MoveCourierCommand(
         id,
         Location.create(location.x as number, location.y as number),
@@ -122,7 +121,7 @@ export class CouriersController {
     }
 
     try {
-      await this.moveCourier.execute(command);
+      await this.moveCourierHandler.execute(command);
     } catch (error) {
       if (error instanceof CourierNotFoundError) {
         throw new HttpException(
@@ -143,7 +142,7 @@ export class CouriersController {
 
   @Post(':courierId/orders/:orderId/complete')
   @HttpCode(HttpStatus.OK)
-  async complete(
+  async completeOrder(
     @Param('courierId') courierId: string,
     @Param('orderId') orderId: string,
   ): Promise<void> {
@@ -160,7 +159,7 @@ export class CouriersController {
     }
 
     try {
-      await this.completeOrder.execute(command);
+      await this.completeOrderHandler.execute(command);
     } catch (error) {
       if (
         error instanceof CourierNotFoundError ||

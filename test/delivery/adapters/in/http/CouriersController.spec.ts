@@ -1,7 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request = require('supertest');
-import { QueryFailedError } from 'typeorm';
+import { CourierAlreadyExistsError } from '../../../../../src/delivery/core/application/errors/CourierAlreadyExistsError';
 import { CouriersController } from '../../../../../src/delivery/adapters/in/http/CouriersController';
 import { CreateCourierCommand } from '../../../../../src/delivery/core/application/commands/create-courier/CreateCourierCommand';
 import { CreateCourierHandler } from '../../../../../src/delivery/core/application/commands/create-courier/CreateCourierHandler';
@@ -88,13 +88,7 @@ describe('POST /api/v1/couriers', () => {
   );
 
   it('returns 409 for a database uniqueness conflict', async () => {
-    execute.mockRejectedValue(
-      new QueryFailedError(
-        'INSERT',
-        [],
-        Object.assign(new Error('duplicate'), { code: '23505' }),
-      ),
-    );
+    execute.mockRejectedValue(new CourierAlreadyExistsError());
     await request(app.getHttpServer())
       .post('/api/v1/couriers')
       .send({ name: 'Anna' })

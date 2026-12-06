@@ -7,30 +7,31 @@ import {
   Logger,
   Post,
 } from '@nestjs/common';
-import { QueryFailedError } from 'typeorm';
+import { OrderAlreadyExistsError } from '../../../core/application/errors/OrderAlreadyExistsError';
 import { Uuid } from '../../../../common/Uuid';
 import { CreateOrderCommand } from '../../../core/application/commands/create-order/CreateOrderCommand';
 import { CreateOrderHandler } from '../../../core/application/commands/create-order/CreateOrderHandler';
 import { GetNotCompletedOrdersHandler } from '../../../core/application/queries/get-not-completed-orders/GetNotCompletedOrdersHandler';
 import { GetNotCompletedOrdersQuery } from '../../../core/application/queries/get-not-completed-orders/GetNotCompletedOrdersQuery';
 import { Volume } from '../../../core/domain/model/Volume';
-import type { components } from './generated/openapi';
-
-type NewOrder = components['schemas']['NewOrder'];
-type CreateOrderResponse = components['schemas']['CreateOrderResponse'];
-type OrderResponse = components['schemas']['Order'];
+import type {
+  NewOrder,
+  CreateOrderResponse,
+  Order as OrderResponse,
+} from './generated/server/models';
+import type { OrdersApi } from './OrdersApi';
 
 @Controller('api/v1/orders')
-export class OrdersController {
+export class OrdersController implements OrdersApi {
   private readonly logger = new Logger(OrdersController.name);
 
   constructor(
-    private readonly createOrder: CreateOrderHandler,
+    private readonly createOrderHandler: CreateOrderHandler,
     private readonly getNotCompletedOrders: GetNotCompletedOrdersHandler,
   ) {}
 
   @Get('active')
-  async getActive(): Promise<OrderResponse[]> {
+  async getOrders(): Promise<OrderResponse[]> {
     try {
       return await this.getNotCompletedOrders.execute(
         new GetNotCompletedOrdersQuery(),
@@ -48,7 +49,7 @@ export class OrdersController {
   }
 
   @Post()
-  async create(@Body() body: unknown): Promise<CreateOrderResponse> {
+  async createOrder(@Body() body: unknown): Promise<CreateOrderResponse> {
     let command: CreateOrderCommand;
     let orderId: string;
     try {
@@ -81,12 +82,9 @@ export class OrdersController {
     }
 
     try {
-      await this.createOrder.execute(command);
+      await this.createOrderHandler.execute(command);
     } catch (error) {
-      if (
-        error instanceof QueryFailedError &&
-        (error.driverError as { code?: string }).code === '23505'
-      ) {
+      if (error instanceof OrderAlreadyExistsError) {
         throw new HttpException(
           { code: 409, message: 'Order already exists' },
           HttpStatus.CONFLICT,

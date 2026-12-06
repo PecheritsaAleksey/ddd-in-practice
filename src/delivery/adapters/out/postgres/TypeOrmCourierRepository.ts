@@ -1,9 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { In, QueryFailedError, Repository } from 'typeorm';
+import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { Uuid } from '../../../../common/Uuid';
 import { Courier } from '../../../core/domain/model/courier/Courier';
 import { CourierRepository } from '../../../core/ports/CourierRepository';
+import { CourierAlreadyExistsError } from '../../../core/application/errors/CourierAlreadyExistsError';
 
 @Injectable()
 export class TypeOrmCourierRepository implements CourierRepository {
@@ -12,12 +14,22 @@ export class TypeOrmCourierRepository implements CourierRepository {
   ) {}
 
   async add(courier: Courier): Promise<void> {
-    await this.records.manager.transaction(async (manager) => {
-      const repository = manager.getRepository(Courier);
-      if (await repository.existsBy({ id: courier.id }))
-        throw new Error('Courier already exists');
-      await repository.save(courier);
-    });
+    try {
+      await this.records.manager.transaction(async (manager) => {
+        const repository = manager.getRepository(Courier);
+        await repository.insert(courier as QueryDeepPartialEntity<Courier>);
+        await repository.save(courier);
+      });
+    } catch (error) {
+      if (
+        error instanceof QueryFailedError &&
+        error.driverError?.code === '23505' &&
+        error.driverError?.constraint === 'PK_141c3ed6f70beb9ddf4ab4a0e86'
+      ) {
+        throw new CourierAlreadyExistsError();
+      }
+      throw error;
+    }
   }
 
   async update(courier: Courier): Promise<void> {
