@@ -13,10 +13,10 @@ export class AssignOrderHandler {
 
   async execute(_command: AssignOrderCommand): Promise<void> {
     await this.unitOfWork.transaction(async ({ orders, couriers }) => {
-      const order = await orders.findOneCreated();
+      const availableCouriers = await couriers.findAllForUpdate();
+      const order = await orders.findOneCreatedForUpdate();
       if (!order) throw new NoCreatedOrderError();
 
-      const availableCouriers = await couriers.findAll();
       const courier = this.distribution.distributeOrder(
         order,
         availableCouriers,

@@ -12,6 +12,7 @@ import {
   PrimaryColumn,
 } from 'typeorm';
 import { Courier } from './courier/Courier';
+import { OrderCompletionError } from '../errors/OrderCompletionError';
 
 @Entity({ name: 'assignments' })
 export class Assignment extends BaseEntity<Uuid> {
@@ -138,11 +139,13 @@ export class Assignment extends BaseEntity<Uuid> {
     }
 
     if (this._status !== AssignmentStatus.Assigned) {
-      throw new Error('Only assigned assignment can be completed');
+      throw new OrderCompletionError(
+        'Only assigned assignment can be completed',
+      );
     }
 
     if (courierLocation.distanceTo(this.location) > 1) {
-      throw new Error('Courier is too far away');
+      throw new OrderCompletionError('Courier is too far away');
     }
 
     this._status = AssignmentStatus.Completed;

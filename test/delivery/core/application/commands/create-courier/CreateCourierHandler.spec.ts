@@ -14,11 +14,12 @@ describe('CreateCourierHandler', () => {
   });
 
   it('creates and saves a courier at the initial location', async () => {
-    await handler.execute(new CreateCourierCommand('Anna'));
+    const id = await handler.execute(new CreateCourierCommand('Anna'));
 
     expect(add).toHaveBeenCalledTimes(1);
     const courier = add.mock.calls[0][0] as Courier;
     expect(courier).toBeInstanceOf(Courier);
+    expect(id).toBe(courier.id.toString());
     expect(courier.name).toBe('Anna');
     expect(courier.id.toString()).toMatch(/^[0-9a-f-]{36}$/);
     expect(courier.location.equals(Location.create(1, 1))).toBe(true);

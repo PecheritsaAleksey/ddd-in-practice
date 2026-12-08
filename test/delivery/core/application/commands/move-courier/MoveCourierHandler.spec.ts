@@ -4,6 +4,7 @@ import { CourierNotFoundError } from '../../../../../../src/delivery/core/applic
 import { Location } from '../../../../../../src/delivery/core/domain/model/Location';
 import { Courier } from '../../../../../../src/delivery/core/domain/model/courier/Courier';
 import { CourierRepository } from '../../../../../../src/delivery/core/ports/CourierRepository';
+import { UnitOfWork } from '../../../../../../src/delivery/core/ports/UnitOfWork';
 
 describe('MoveCourierHandler', () => {
   let courier: Courier;
@@ -15,10 +16,13 @@ describe('MoveCourierHandler', () => {
     courier = new Courier(Location.create(2, 2), 'Anna');
     findById = jest.fn().mockResolvedValue(courier);
     update = jest.fn().mockResolvedValue(undefined);
-    handler = new MoveCourierHandler({
-      findById,
+    const couriers = {
+      findByIdForUpdate: findById,
       update,
-    } as unknown as CourierRepository);
+    } as unknown as CourierRepository;
+    handler = new MoveCourierHandler({
+      transaction: async (work) => work({ couriers, orders: {} as never }),
+    } as UnitOfWork);
   });
 
   it('loads, moves and saves the courier', async () => {

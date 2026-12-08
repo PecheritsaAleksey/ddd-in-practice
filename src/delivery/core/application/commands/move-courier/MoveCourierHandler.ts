@@ -1,24 +1,20 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Uuid } from '../../../../../common/Uuid';
-import {
-  COURIER_REPOSITORY,
-  CourierRepository,
-} from '../../../ports/CourierRepository';
+import { UNIT_OF_WORK, UnitOfWork } from '../../../ports/UnitOfWork';
 import { CourierNotFoundError } from '../../errors/CourierNotFoundError';
 import { MoveCourierCommand } from './MoveCourierCommand';
 
 @Injectable()
 export class MoveCourierHandler {
-  constructor(
-    @Inject(COURIER_REPOSITORY) private readonly couriers: CourierRepository,
-  ) {}
+  constructor(@Inject(UNIT_OF_WORK) private readonly unitOfWork: UnitOfWork) {}
 
   async execute(command: MoveCourierCommand): Promise<void> {
     const id = Uuid.create(command.courierId);
-    const courier = await this.couriers.findById(id);
-    if (!courier) throw new CourierNotFoundError(id.toString());
-
-    courier.moveTowards(command.location);
-    await this.couriers.update(courier);
+    await this.unitOfWork.transaction(async ({ couriers }) => {
+      const courier = await couriers.findByIdForUpdate(id);
+      if (!courier) throw new CourierNotFoundError(id.toString());
+      courier.moveTowards(command.location);
+      await couriers.update(courier);
+    });
   }
 }
