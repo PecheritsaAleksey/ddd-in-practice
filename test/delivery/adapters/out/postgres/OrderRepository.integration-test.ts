@@ -64,7 +64,9 @@ describe('Order restoration with PostgreSQL', () => {
 
   it('creates and persists an order through the command handler', async () => {
     const id = Uuid.generate();
-    const handler = new CreateOrderHandler(repository);
+    const handler = new CreateOrderHandler(repository, {
+      getLocation: async () => Location.create(6, 6),
+    });
     await handler.execute(
       new CreateOrderCommand(
         id.toString(),
@@ -81,10 +83,7 @@ describe('Order restoration with PostgreSQL', () => {
     expect(saved?.id.equals(id)).toBe(true);
     expect(saved?.status).toBe(OrderStatus.Created);
     expect(saved?.volume.value).toBe(5);
-    expect(saved?.location.xCoordinate).toBeGreaterThanOrEqual(1);
-    expect(saved?.location.xCoordinate).toBeLessThanOrEqual(10);
-    expect(saved?.location.yCoordinate).toBeGreaterThanOrEqual(1);
-    expect(saved?.location.yCoordinate).toBeLessThanOrEqual(10);
+    expect(saved?.location.equals(Location.create(6, 6))).toBe(true);
   });
 
   it('returns created and assigned orders but excludes completed orders', async () => {
@@ -133,8 +132,7 @@ describe('Order restoration with PostgreSQL', () => {
       const id = Uuid.generate();
       const order = new Order(id, Location.create(2, 3), Volume.create(5));
       if (status !== OrderStatus.Created) order.assign();
-      if (status === OrderStatus.Completed)
-        order.complete();
+      if (status === OrderStatus.Completed) order.complete();
 
       await repository.add(order);
       const restored = await repository.findById(id);

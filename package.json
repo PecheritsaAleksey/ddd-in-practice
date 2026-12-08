@@ -8,6 +8,7 @@
   "scripts": {
     "build": "nest build",
     "generate:openapi": "node scripts/generate-server-contract.cjs",
+    "generate:proto": "buf generate contracts/geo/geo.proto --template buf.gen.yaml",
     "migration:run": "typeorm-ts-node-commonjs migration:run -d src/delivery/adapters/out/postgres/data-source.ts",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "start": "nest start",
@@ -23,6 +24,8 @@
     "test:e2e": "jest --config ./test/jest-e2e.json"
   },
   "dependencies": {
+    "@bufbuild/protobuf": "^2.17.0",
+    "@grpc/grpc-js": "^1.14.7",
     "@nestjs/common": "^10.0.0",
     "@nestjs/core": "^10.0.0",
     "@nestjs/platform-express": "^10.0.0",
@@ -34,6 +37,7 @@
     "typeorm": "^0.3.31"
   },
   "devDependencies": {
+    "@bufbuild/buf": "^1.76.0",
     "@nestjs/cli": "^10.0.0",
     "@nestjs/schematics": "^10.0.0",
     "@nestjs/testing": "^10.0.0",
@@ -54,6 +58,7 @@
     "ts-jest": "^29.1.0",
     "ts-loader": "^9.4.3",
     "ts-node": "^10.9.1",
+    "ts-proto": "^2.24.2",
     "tsconfig-paths": "^4.2.0",
     "typescript": "^5.1.3"
   },

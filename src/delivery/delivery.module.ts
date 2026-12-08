@@ -21,6 +21,13 @@ import { CompleteOrderHandler } from './core/application/commands/complete-order
 import { OrdersController } from './adapters/in/http/OrdersController';
 import { CouriersController } from './adapters/in/http/CouriersController';
 import { AssignOrderJob } from './adapters/in/jobs/AssignOrderJob';
+import { credentials } from '@grpc/grpc-js';
+import { GeoClient } from './adapters/out/grpc/generated/geo';
+import {
+  GEO_GRPC_CLIENT,
+  GeoGrpcAdapter,
+} from './adapters/out/grpc/GeoGrpcAdapter';
+import { GEO_PORT } from './core/ports/GeoPort';
 
 @Module({
   controllers: [OrdersController, CouriersController],
@@ -39,6 +46,15 @@ import { AssignOrderJob } from './adapters/in/jobs/AssignOrderJob';
     AssignOrderHandler,
     AssignOrderJob,
     CompleteOrderHandler,
+    {
+      provide: GEO_GRPC_CLIENT,
+      useFactory: () =>
+        new GeoClient(
+          process.env.GEO_GRPC_ADDRESS ?? 'localhost:5004',
+          credentials.createInsecure(),
+        ),
+    },
+    { provide: GEO_PORT, useClass: GeoGrpcAdapter },
     { provide: ORDER_REPOSITORY, useClass: TypeOrmOrderRepository },
     { provide: COURIER_REPOSITORY, useClass: TypeOrmCourierRepository },
     { provide: UNIT_OF_WORK, useClass: TypeOrmUnitOfWork },
