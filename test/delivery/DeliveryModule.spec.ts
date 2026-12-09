@@ -11,6 +11,8 @@ import { CreateCourierHandler } from '../../src/delivery/core/application/comman
 import { MoveCourierHandler } from '../../src/delivery/core/application/commands/move-courier/MoveCourierHandler';
 import { AssignOrderHandler } from '../../src/delivery/core/application/commands/assign-order/AssignOrderHandler';
 import { CompleteOrderHandler } from '../../src/delivery/core/application/commands/complete-order/CompleteOrderHandler';
+import { GEO_PORT } from '../../src/delivery/core/ports/GeoPort';
+import { GeoGrpcAdapter } from '../../src/delivery/adapters/out/grpc/GeoGrpcAdapter';
 
 describe('DeliveryModule', () => {
   it('provides OrderDistributionService through Nest dependency injection', async () => {
@@ -49,6 +51,7 @@ describe('DeliveryModule', () => {
     expect(moduleRef.get(CompleteOrderHandler)).toBeInstanceOf(
       CompleteOrderHandler,
     );
+    expect(moduleRef.get(GEO_PORT)).toBeInstanceOf(GeoGrpcAdapter);
     await moduleRef.close();
   });
 });

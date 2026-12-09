@@ -10,11 +10,15 @@ describe('CreateOrderHandler', () => {
   const command = (id = orderId, volume = 5) =>
     new CreateOrderCommand(id, 'Russia', 'Moscow', 'Street', '1', '2', volume);
   let add: jest.Mock;
+  let getLocation: jest.Mock;
   let handler: CreateOrderHandler;
 
   beforeEach(() => {
     add = jest.fn().mockResolvedValue(undefined);
-    handler = new CreateOrderHandler({ add } as unknown as OrderRepository);
+    getLocation = jest.fn().mockResolvedValue(Location.create(6, 6));
+    handler = new CreateOrderHandler({ add } as unknown as OrderRepository, {
+      getLocation,
+    });
   });
 
   it('creates and saves an order with the supplied id and volume', async () => {
@@ -26,18 +30,14 @@ describe('CreateOrderHandler', () => {
     expect(order.id.toString()).toBe(orderId);
     expect(order.volume.value).toBe(5);
     expect(order.status).toBe(OrderStatus.Created);
-    expect(order.location.xCoordinate).toBeGreaterThanOrEqual(
-      Location.MIN_COORDINATE,
-    );
-    expect(order.location.xCoordinate).toBeLessThanOrEqual(
-      Location.MAX_COORDINATE,
-    );
-    expect(order.location.yCoordinate).toBeGreaterThanOrEqual(
-      Location.MIN_COORDINATE,
-    );
-    expect(order.location.yCoordinate).toBeLessThanOrEqual(
-      Location.MAX_COORDINATE,
-    );
+    expect(order.location.equals(Location.create(6, 6))).toBe(true);
+    expect(getLocation).toHaveBeenCalledWith({
+      country: 'Russia',
+      city: 'Moscow',
+      street: 'Street',
+      house: '1',
+      apartment: '2',
+    });
   });
 
   it.each([
@@ -47,6 +47,7 @@ describe('CreateOrderHandler', () => {
   ])('does not save an order with invalid id or volume', async (id, volume) => {
     await expect(handler.execute(command(id, volume))).rejects.toThrow();
     expect(add).not.toHaveBeenCalled();
+    expect(getLocation).not.toHaveBeenCalled();
   });
 
   it.each(['country', 'city', 'street', 'house', 'apartment'] as const)(
@@ -82,5 +83,12 @@ describe('CreateOrderHandler', () => {
     const error = new Error('database unavailable');
     add.mockRejectedValue(error);
     await expect(handler.execute(command())).rejects.toBe(error);
+  });
+
+  it('does not save the order if Geo fails', async () => {
+    const error = new Error('Geo unavailable');
+    getLocation.mockRejectedValue(error);
+    await expect(handler.execute(command())).rejects.toBe(error);
+    expect(add).not.toHaveBeenCalled();
   });
 });

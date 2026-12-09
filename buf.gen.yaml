@@ -1,0 +1,8 @@
+version: v2
+plugins:
+  - local: protoc-gen-ts_proto
+    out: src/delivery/adapters/out/grpc/generated
+    opt:
+      - outputServices=grpc-js
+      - env=node
+      - esModuleInterop=true
