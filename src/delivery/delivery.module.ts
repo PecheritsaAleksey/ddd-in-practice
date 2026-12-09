@@ -28,6 +28,11 @@ import {
   GeoGrpcAdapter,
 } from './adapters/out/grpc/GeoGrpcAdapter';
 import { GEO_PORT } from './core/ports/GeoPort';
+import { Kafka } from 'kafkajs';
+import {
+  BASKET_KAFKA_CONSUMER,
+  BasketEventsConsumer,
+} from './adapters/in/kafka/BasketEventsConsumer';
 
 @Module({
   controllers: [OrdersController, CouriersController],
@@ -46,6 +51,19 @@ import { GEO_PORT } from './core/ports/GeoPort';
     AssignOrderHandler,
     AssignOrderJob,
     CompleteOrderHandler,
+    {
+      provide: BASKET_KAFKA_CONSUMER,
+      useFactory: () =>
+        new Kafka({
+          clientId: 'delivery',
+          brokers: (process.env.KAFKA_BROKERS ?? 'localhost:9092')
+            .split(',')
+            .map((broker) => broker.trim()),
+        }).consumer({
+          groupId: process.env.KAFKA_GROUP_ID ?? 'delivery-basket',
+        }),
+    },
+    BasketEventsConsumer,
     {
       provide: GEO_GRPC_CLIENT,
       useFactory: () =>
