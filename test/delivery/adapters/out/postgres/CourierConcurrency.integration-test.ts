@@ -1,3 +1,4 @@
+import { OrderEventsDispatcher } from '../../../../../src/delivery/core/application/events/OrderEventsDispatcher';
 import { randomUUID } from 'crypto';
 import { DataSource, DataSourceOptions } from 'typeorm';
 import { postgresOptions } from '../../../../../src/delivery/adapters/out/postgres/postgres.config';
@@ -18,6 +19,10 @@ import { CompleteOrderCommand } from '../../../../../src/delivery/core/applicati
 import { CompleteOrderHandler } from '../../../../../src/delivery/core/application/commands/complete-order/CompleteOrderHandler';
 import { MoveCourierCommand } from '../../../../../src/delivery/core/application/commands/move-courier/MoveCourierCommand';
 import { MoveCourierHandler } from '../../../../../src/delivery/core/application/commands/move-courier/MoveCourierHandler';
+
+const noEvents = {
+  dispatch: async () => undefined,
+} as unknown as OrderEventsDispatcher;
 
 describe('concurrent courier changes', () => {
   it.each(['move', 'assign', 'two assignments'] as const)(
@@ -124,11 +129,12 @@ describe('concurrent courier changes', () => {
           new AssignOrderHandler(
             unitOfWork(first),
             new OrderDistributionService(),
+            noEvents,
           ).execute(new AssignOrderCommand());
         const first =
           scenario === 'two assignments'
             ? assign(true)
-            : new CompleteOrderHandler(unitOfWork(true)).execute(
+            : new CompleteOrderHandler(unitOfWork(true), noEvents).execute(
                 new CompleteOrderCommand(
                   courier.id.toString(),
                   assigned.id.toString(),

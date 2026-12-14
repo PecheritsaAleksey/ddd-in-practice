@@ -13,6 +13,10 @@ import { AssignOrderHandler } from '../../src/delivery/core/application/commands
 import { CompleteOrderHandler } from '../../src/delivery/core/application/commands/complete-order/CompleteOrderHandler';
 import { GEO_PORT } from '../../src/delivery/core/ports/GeoPort';
 import { GeoGrpcAdapter } from '../../src/delivery/adapters/out/grpc/GeoGrpcAdapter';
+import { ORDER_EVENT_PUBLISHER } from '../../src/delivery/core/ports/OrderEventPublisher';
+import { KafkaOrderEventPublisher } from '../../src/delivery/adapters/out/kafka/KafkaOrderEventPublisher';
+import { OrderAssignedHandler } from '../../src/delivery/core/application/events/OrderAssignedHandler';
+import { OrderCompletedHandler } from '../../src/delivery/core/application/events/OrderCompletedHandler';
 
 describe('DeliveryModule', () => {
   it('provides OrderDistributionService through Nest dependency injection', async () => {
@@ -52,6 +56,15 @@ describe('DeliveryModule', () => {
       CompleteOrderHandler,
     );
     expect(moduleRef.get(GEO_PORT)).toBeInstanceOf(GeoGrpcAdapter);
+    expect(moduleRef.get(ORDER_EVENT_PUBLISHER)).toBeInstanceOf(
+      KafkaOrderEventPublisher,
+    );
+    expect(moduleRef.get(OrderAssignedHandler)).toBeInstanceOf(
+      OrderAssignedHandler,
+    );
+    expect(moduleRef.get(OrderCompletedHandler)).toBeInstanceOf(
+      OrderCompletedHandler,
+    );
     await moduleRef.close();
   });
 });

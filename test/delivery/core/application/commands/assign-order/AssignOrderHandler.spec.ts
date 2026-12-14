@@ -12,6 +12,7 @@ import { OrderDistributionService } from '../../../../../../src/delivery/core/do
 import { CourierRepository } from '../../../../../../src/delivery/core/ports/CourierRepository';
 import { OrderRepository } from '../../../../../../src/delivery/core/ports/OrderRepository';
 import { UnitOfWork } from '../../../../../../src/delivery/core/ports/UnitOfWork';
+import { OrderEventsDispatcher } from '../../../../../../src/delivery/core/application/events/OrderEventsDispatcher';
 
 describe('AssignOrderHandler', () => {
   const order = () =>
@@ -19,6 +20,7 @@ describe('AssignOrderHandler', () => {
   let orders: { findOneCreatedForUpdate: jest.Mock; update: jest.Mock };
   let couriers: { findAllForUpdate: jest.Mock; update: jest.Mock };
   let handler: AssignOrderHandler;
+  let dispatch: jest.Mock;
 
   beforeEach(() => {
     orders = {
@@ -29,6 +31,7 @@ describe('AssignOrderHandler', () => {
       findAllForUpdate: jest.fn(),
       update: jest.fn().mockResolvedValue(undefined),
     };
+    dispatch = jest.fn().mockResolvedValue(undefined);
     const unitOfWork: UnitOfWork = {
       transaction: async (work) =>
         work({
@@ -39,6 +42,7 @@ describe('AssignOrderHandler', () => {
     handler = new AssignOrderHandler(
       unitOfWork,
       new OrderDistributionService(),
+      { dispatch } as unknown as OrderEventsDispatcher,
     );
   });
 
@@ -56,6 +60,9 @@ describe('AssignOrderHandler', () => {
     expect(orders.update).toHaveBeenCalledWith(pending);
     expect(couriers.update).toHaveBeenCalledWith(nearest);
     expect(other.assignments).toHaveLength(0);
+    expect(dispatch).toHaveBeenCalledWith([
+      expect.objectContaining({ type: 'OrderAssigned', orderId: pending.id }),
+    ]);
   });
 
   it('reports when no created order exists without changing anything', async () => {
@@ -66,6 +73,7 @@ describe('AssignOrderHandler', () => {
     expect(couriers.findAllForUpdate).toHaveBeenCalledTimes(1);
     expect(orders.update).not.toHaveBeenCalled();
     expect(couriers.update).not.toHaveBeenCalled();
+    expect(dispatch).not.toHaveBeenCalled();
   });
 
   it('does not save when no courier is available', async () => {
@@ -90,5 +98,46 @@ describe('AssignOrderHandler', () => {
     await expect(handler.execute(new AssignOrderCommand())).rejects.toBe(
       failure,
     );
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+
+  it('does not publish if committing the transaction fails', async () => {
+    orders.findOneCreatedForUpdate.mockResolvedValue(order());
+    couriers.findAllForUpdate.mockResolvedValue([
+      new Courier(Location.create(5, 5), 'Courier'),
+    ]);
+    const failure = new Error('commit failed');
+    const unitOfWork: UnitOfWork = {
+      transaction: async (work) => {
+        await work({
+          orders: orders as unknown as OrderRepository,
+          couriers: couriers as unknown as CourierRepository,
+        });
+        throw failure;
+      },
+    };
+    handler = new AssignOrderHandler(
+      unitOfWork,
+      new OrderDistributionService(),
+      { dispatch } as unknown as OrderEventsDispatcher,
+    );
+    await expect(handler.execute(new AssignOrderCommand())).rejects.toBe(
+      failure,
+    );
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+
+  it('propagates a publication error after the transaction succeeds', async () => {
+    orders.findOneCreatedForUpdate.mockResolvedValue(order());
+    couriers.findAllForUpdate.mockResolvedValue([
+      new Courier(Location.create(5, 5), 'Courier'),
+    ]);
+    const failure = new Error('Kafka unavailable');
+    dispatch.mockRejectedValue(failure);
+    await expect(handler.execute(new AssignOrderCommand())).rejects.toBe(
+      failure,
+    );
+    expect(orders.update).toHaveBeenCalledTimes(1);
+    expect(couriers.update).toHaveBeenCalledTimes(1);
   });
 });

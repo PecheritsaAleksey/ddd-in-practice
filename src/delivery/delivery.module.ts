@@ -33,6 +33,14 @@ import {
   BASKET_KAFKA_CONSUMER,
   BasketEventsConsumer,
 } from './adapters/in/kafka/BasketEventsConsumer';
+import {
+  KafkaOrderEventPublisher,
+  ORDER_KAFKA_PRODUCER,
+} from './adapters/out/kafka/KafkaOrderEventPublisher';
+import { ORDER_EVENT_PUBLISHER } from './core/ports/OrderEventPublisher';
+import { OrderAssignedHandler } from './core/application/events/OrderAssignedHandler';
+import { OrderCompletedHandler } from './core/application/events/OrderCompletedHandler';
+import { OrderEventsDispatcher } from './core/application/events/OrderEventsDispatcher';
 
 @Module({
   controllers: [OrdersController, CouriersController],
@@ -64,6 +72,20 @@ import {
         }),
     },
     BasketEventsConsumer,
+    {
+      provide: ORDER_KAFKA_PRODUCER,
+      useFactory: () =>
+        new Kafka({
+          clientId: 'delivery',
+          brokers: (process.env.KAFKA_BROKERS ?? 'localhost:9092')
+            .split(',')
+            .map((broker) => broker.trim()),
+        }).producer(),
+    },
+    { provide: ORDER_EVENT_PUBLISHER, useClass: KafkaOrderEventPublisher },
+    OrderAssignedHandler,
+    OrderCompletedHandler,
+    OrderEventsDispatcher,
     {
       provide: GEO_GRPC_CLIENT,
       useFactory: () =>

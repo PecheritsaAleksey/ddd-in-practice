@@ -12,6 +12,7 @@ import { OrderStatus } from '../../../../../../src/delivery/core/domain/model/or
 import { CourierRepository } from '../../../../../../src/delivery/core/ports/CourierRepository';
 import { OrderRepository } from '../../../../../../src/delivery/core/ports/OrderRepository';
 import { UnitOfWork } from '../../../../../../src/delivery/core/ports/UnitOfWork';
+import { OrderEventsDispatcher } from '../../../../../../src/delivery/core/application/events/OrderEventsDispatcher';
 
 describe('CompleteOrderHandler', () => {
   let order: Order;
@@ -19,12 +20,14 @@ describe('CompleteOrderHandler', () => {
   let orders: { findById: jest.Mock; update: jest.Mock };
   let couriers: { findByIdForUpdate: jest.Mock; update: jest.Mock };
   let handler: CompleteOrderHandler;
+  let dispatch: jest.Mock;
 
   beforeEach(() => {
     order = new Order(Uuid.generate(), Location.create(2, 3), Volume.create(5));
     courier = new Courier(Location.create(2, 2), 'Anna');
     courier.addAssignment(order);
     order.assign();
+    order.pullDomainEvents();
     orders = {
       findById: jest.fn().mockResolvedValue(order),
       update: jest.fn().mockResolvedValue(undefined),
@@ -40,7 +43,10 @@ describe('CompleteOrderHandler', () => {
           couriers: couriers as unknown as CourierRepository,
         }),
     };
-    handler = new CompleteOrderHandler(unitOfWork);
+    dispatch = jest.fn().mockResolvedValue(undefined);
+    handler = new CompleteOrderHandler(unitOfWork, {
+      dispatch,
+    } as unknown as OrderEventsDispatcher);
   });
 
   const command = () =>
@@ -52,6 +58,9 @@ describe('CompleteOrderHandler', () => {
     expect(order.status).toBe(OrderStatus.Completed);
     expect(couriers.update).toHaveBeenCalledWith(courier);
     expect(orders.update).toHaveBeenCalledWith(order);
+    expect(dispatch).toHaveBeenCalledWith([
+      expect.objectContaining({ type: 'OrderCompleted', orderId: order.id }),
+    ]);
   });
 
   it('reports a missing courier without saving', async () => {
@@ -123,5 +132,6 @@ describe('CompleteOrderHandler', () => {
     const error = new Error('database unavailable');
     orders.update.mockRejectedValue(error);
     await expect(handler.execute(command())).rejects.toBe(error);
+    expect(dispatch).not.toHaveBeenCalled();
   });
 });

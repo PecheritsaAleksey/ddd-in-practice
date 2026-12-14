@@ -1,0 +1,7 @@
+version: v2
+plugins:
+  - local: protoc-gen-ts_proto
+    out: src/delivery/adapters/out/kafka/generated
+    opt:
+      - env=node
+      - esModuleInterop=true

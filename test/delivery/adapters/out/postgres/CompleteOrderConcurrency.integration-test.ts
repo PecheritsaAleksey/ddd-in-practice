@@ -1,3 +1,4 @@
+import { OrderEventsDispatcher } from '../../../../../src/delivery/core/application/events/OrderEventsDispatcher';
 import { randomUUID } from 'crypto';
 import { DataSource, DataSourceOptions } from 'typeorm';
 import { postgresOptions } from '../../../../../src/delivery/adapters/out/postgres/postgres.config';
@@ -13,6 +14,10 @@ import { Courier } from '../../../../../src/delivery/core/domain/model/courier/C
 import { Order } from '../../../../../src/delivery/core/domain/model/order/Order';
 import { OrderStatus } from '../../../../../src/delivery/core/domain/model/order/OrderStatus';
 import { UnitOfWork } from '../../../../../src/delivery/core/ports/UnitOfWork';
+
+const noEvents = {
+  dispatch: async () => undefined,
+} as unknown as OrderEventsDispatcher;
 
 describe('concurrent order completion', () => {
   it('waits for the courier lock and preserves both completed assignments', async () => {
@@ -91,8 +96,11 @@ describe('concurrent order completion', () => {
             });
           }),
       });
-      const firstHandler = new CompleteOrderHandler(unitOfWork(true));
-      const secondHandler = new CompleteOrderHandler(unitOfWork(false));
+      const firstHandler = new CompleteOrderHandler(unitOfWork(true), noEvents);
+      const secondHandler = new CompleteOrderHandler(
+        unitOfWork(false),
+        noEvents,
+      );
       const first = firstHandler.execute(
         new CompleteOrderCommand(
           courier.id.toString(),

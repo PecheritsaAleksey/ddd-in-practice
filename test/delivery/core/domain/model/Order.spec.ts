@@ -3,6 +3,8 @@ import { Location } from '../../../../../src/delivery/core/domain/model/Location
 import { Volume } from '../../../../../src/delivery/core/domain/model/Volume';
 import { Order } from '../../../../../src/delivery/core/domain/model/order/Order';
 import { OrderStatus } from '../../../../../src/delivery/core/domain/model/order/OrderStatus';
+import { OrderAssigned } from '../../../../../src/delivery/core/domain/events/OrderAssigned';
+import { OrderCompleted } from '../../../../../src/delivery/core/domain/events/OrderCompleted';
 
 describe('Order', () => {
   const id = Uuid.create('550e8400-e29b-41d4-a716-446655440000');
@@ -40,6 +42,36 @@ describe('Order', () => {
     expect(order.status).toBe(OrderStatus.Assigned);
     order.complete();
     expect(order.status).toBe(OrderStatus.Completed);
+  });
+
+  it('records events only for real transitions in their original order', () => {
+    const order = new Order(id, location, volume);
+    expect(order.pullDomainEvents()).toEqual([]);
+    order.assign();
+    order.assign();
+    order.complete();
+    order.complete();
+    const events = order.pullDomainEvents();
+    expect(events).toHaveLength(2);
+    expect(events[0]).toBeInstanceOf(OrderAssigned);
+    expect(events[1]).toBeInstanceOf(OrderCompleted);
+    expect(events).toEqual([new OrderAssigned(id), new OrderCompleted(id)]);
+    expect(order.pullDomainEvents()).toEqual([]);
+  });
+
+  it('does not record an event when completion is rejected', () => {
+    const order = new Order(id, location, volume);
+    expect(() => order.complete()).toThrow();
+    expect(order.pullDomainEvents()).toEqual([]);
+  });
+
+  it('does not record an event when reassigning a completed order is rejected', () => {
+    const order = new Order(id, location, volume);
+    order.assign();
+    order.complete();
+    order.pullDomainEvents();
+    expect(() => order.assign()).toThrow();
+    expect(order.pullDomainEvents()).toEqual([]);
   });
 
   it('rejects completion before assignment without changing status', () => {

@@ -10,6 +10,7 @@
     "generate:openapi": "node scripts/generate-server-contract.cjs",
     "generate:proto": "buf generate contracts/geo/geo.proto --template buf.gen.yaml",
     "generate:proto:basket": "buf generate contracts/basket/basket_events.proto --template buf.basket.gen.yaml",
+    "generate:proto:order": "buf generate contracts/order/order_events.proto --template buf.order.gen.yaml",
     "migration:run": "typeorm-ts-node-commonjs migration:run -d src/delivery/adapters/out/postgres/data-source.ts",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "start": "nest start",
