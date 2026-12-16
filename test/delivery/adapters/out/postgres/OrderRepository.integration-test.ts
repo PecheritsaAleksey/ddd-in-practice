@@ -86,6 +86,26 @@ describe('Order restoration with PostgreSQL', () => {
     expect(saved?.location.equals(Location.create(6, 6))).toBe(true);
   });
 
+  it('records domain events for a restored order without persisting the event list', async () => {
+    const order = new Order(
+      Uuid.generate(),
+      Location.create(2, 3),
+      Volume.create(5),
+    );
+    await repository.add(order);
+    const restored = await repository.findById(order.id);
+    expect(restored).not.toBeNull();
+    expect(restored!.pullDomainEvents()).toEqual([]);
+    restored!.assign();
+    await repository.update(restored!);
+    expect(restored!.pullDomainEvents()).toEqual([
+      expect.objectContaining({ type: 'OrderAssigned', orderId: order.id }),
+    ]);
+    const reloaded = await repository.findById(order.id);
+    expect(reloaded?.status).toBe(OrderStatus.Assigned);
+    expect(reloaded?.pullDomainEvents()).toEqual([]);
+  });
+
   it('returns created and assigned orders but excludes completed orders', async () => {
     const created = new Order(
       Uuid.generate(),

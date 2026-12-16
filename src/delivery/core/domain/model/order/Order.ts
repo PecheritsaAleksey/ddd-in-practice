@@ -5,6 +5,8 @@ import { Volume } from '../Volume';
 import { OrderStatus } from './OrderStatus';
 import { AfterLoad, Column, Entity, PrimaryColumn } from 'typeorm';
 import { OrderCompletionError } from '../../errors/OrderCompletionError';
+import { OrderAssigned } from '../../events/OrderAssigned';
+import { OrderCompleted } from '../../events/OrderCompleted';
 
 @Entity({ name: 'orders' })
 export class Order extends Aggregate<Uuid> {
@@ -75,6 +77,7 @@ export class Order extends Aggregate<Uuid> {
       throw new Error('Cannot assign an order that is not Created');
     }
     this._status = OrderStatus.Assigned;
+    this.recordDomainEvent(new OrderAssigned(this.id));
   }
 
   public complete(): void {
@@ -85,6 +88,7 @@ export class Order extends Aggregate<Uuid> {
       );
     }
     this._status = OrderStatus.Completed;
+    this.recordDomainEvent(new OrderCompleted(this.id));
   }
 
   public get status(): OrderStatus {

@@ -1,3 +1,4 @@
+import { OrderEventsDispatcher } from '../../../../../src/delivery/core/application/events/OrderEventsDispatcher';
 import { DataSource, DataSourceOptions, QueryRunner } from 'typeorm';
 import { Uuid } from '../../../../../src/common/Uuid';
 import { postgresOptions } from '../../../../../src/delivery/adapters/out/postgres/postgres.config';
@@ -22,6 +23,10 @@ import { CompleteOrderCommand } from '../../../../../src/delivery/core/applicati
 import { CompleteOrderHandler } from '../../../../../src/delivery/core/application/commands/complete-order/CompleteOrderHandler';
 import { UnitOfWork } from '../../../../../src/delivery/core/ports/UnitOfWork';
 import { OrderDistributionService } from '../../../../../src/delivery/core/domain/services/OrderDistributionService';
+
+const noEvents = {
+  dispatch: async () => undefined,
+} as unknown as OrderEventsDispatcher;
 
 describe('Courier persistence with PostgreSQL', () => {
   let dataSource: DataSource;
@@ -73,7 +78,10 @@ describe('Courier persistence with PostgreSQL', () => {
         work: (manager: typeof runner.manager) => Promise<unknown>,
       ) => runner.manager.transaction(work),
     } as unknown as DataSource;
-    const handler = new CompleteOrderHandler(new TypeOrmUnitOfWork(testSource));
+    const handler = new CompleteOrderHandler(
+      new TypeOrmUnitOfWork(testSource),
+      noEvents,
+    );
 
     await handler.execute(
       new CompleteOrderCommand(courier.id.toString(), order.id.toString()),
@@ -125,7 +133,7 @@ describe('Courier persistence with PostgreSQL', () => {
           }),
         ),
     };
-    const handler = new CompleteOrderHandler(failingUnit);
+    const handler = new CompleteOrderHandler(failingUnit, noEvents);
 
     await expect(
       handler.execute(
@@ -301,6 +309,7 @@ describe('Courier persistence with PostgreSQL', () => {
     const handler = new AssignOrderHandler(
       new TypeOrmUnitOfWork(testSource),
       new OrderDistributionService(),
+      noEvents,
     );
 
     await handler.execute(new AssignOrderCommand());
